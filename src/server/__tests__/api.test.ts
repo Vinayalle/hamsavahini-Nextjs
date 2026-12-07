@@ -1,7 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db";
 import { hashToken } from "@/server/security";
-import { PASSWORD, call, ensurePermissions, loginCookie, loginSessionWithResponse, makeRole, makeUser } from "./helpers";
+import { setMailer } from "@/server/mail";
+import { loginSession, PASSWORD, call, ensurePermissions, loginCookie, loginSessionWithResponse, makeRole, makeUser } from "./helpers";
 import * as login from "@/app/api/auth/login/route";
 import * as logout from "@/app/api/auth/logout/route";
 import * as me from "@/app/api/auth/me/route";
@@ -107,28 +108,30 @@ describe("authentication", () => {
     expect(exp.ahead).toBeLessThan(24 * 3600 + 60);
   });
 
-  it("returns the same generic error for a wrong password and an unknown account", async () => {
-    const bad = await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "admin@test.dev", password: "nope-nope-nope" } });
-    const unknown = await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "ghost@test.dev", password: "nope-nope-nope" } });
-    expect(bad.status).toBe(401);
-    expect(unknown.status).toBe(401);
-    expect(bad.data.error.message).toBe(unknown.data.error.message);
+  it("gives the same answer for a real and an unknown address, and signs in neither without the code", async () => {
+    setMailer({ send: async () => ({ delivered: true, providerMessageId: "test" }) });
+    const real = await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "admin@test.dev" } });
+    const unknown = await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "ghost@test.dev" } });
+    expect([real.status, unknown.status]).toEqual([200, 200]);
+    expect([real.data.status, unknown.data.status]).toEqual(["mfa_required", "mfa_required"]);
+    expect(unknown.headers.getSetCookie().map((c) => c.split("=")[0])).toEqual(["hv_mfa"]);
+    setMailer(null);
   });
 
-  it("refuses suspended and invited accounts even with the right password", async () => {
+  it("never sends a code to suspended or invited accounts", async () => {
     for (const email of ["suspended@test.dev", "invited@test.dev"]) {
-      const r = await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email, password: PASSWORD } });
-      expect(r.status).toBe(401);
+      await expect(loginSession(email)).rejects.toThrow(/no sign-in code/);
     }
   });
 
-  it("never locks an account after repeated failures, and records each failure in the audit trail", async () => {
+  it("never locks an account, however many codes are asked for", async () => {
+    setMailer({ send: async () => ({ delivered: true, providerMessageId: "test" }) });
     const db = getDb();
     const role = await db.role.findFirstOrThrow({ where: { name: "NoAccess" } });
     await makeUser("lock@test.dev", role.id);
-    for (let i = 0; i < 5; i++) await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "lock@test.dev", password: "wrong-password-1" } });
-    expect(await loginCookie("lock@test.dev")).toMatch(/^hv_at=/); // the correct password and the emailed code still work: there is no lockout
-    expect(await db.activityLog.count({ where: { action: "login_failed", entityLabel: "lock@test.dev" } })).toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < 5; i++) expect((await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "lock@test.dev" } })).status).toBe(200);
+    expect(await loginCookie("lock@test.dev")).toMatch(/^hv_at=/);
+    setMailer(null);
   });
 
   it("/me requires a session, returns permissions, and logout revokes it server-side", async () => {

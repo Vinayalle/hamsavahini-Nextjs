@@ -138,7 +138,7 @@ export async function loginSessionWithResponse(email: string, password = PASSWOR
   let code = "";
   setMailer({
     send: async (m) => {
-      if (m.to === email) code = /(\d{3}) (\d{3})/.exec(m.text)?.slice(1, 3).join("") ?? code;
+      if (m.to === email) code = /(\d{4}) (\d{4})/.exec(m.text)?.slice(1, 3).join("") ?? code;
       return previous ? previous.send(m) : { delivered: true, providerMessageId: "test" };
     },
   });

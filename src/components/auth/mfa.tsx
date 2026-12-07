@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/forms/form-parts";
@@ -10,7 +10,7 @@ import { ErrorNote } from "./auth-shell";
 
 const message = (e: unknown, fallback: string) => (e instanceof ApiClientError ? (e.status === 429 ? "Too many attempts. Wait a few minutes and try again." : e.message) : fallback);
 
-/** Second step of sign-in: type the 6-digit code from the email; resend after the cooldown. */
+/** Second step of sign-in: type the 8-digit code from the email; resend after the cooldown. */
 export function EmailCodeChallenge({ maskedEmail, onSubmit, onExpired }: { maskedEmail?: string; onSubmit: (input: { code: string }) => Promise<void>; onExpired: () => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -20,18 +20,22 @@ export function EmailCodeChallenge({ maskedEmail, onSubmit, onExpired }: { maske
 
   useEffect(() => { cooldown.start(60); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Set while a code is being checked and kept set once it is accepted: the code can be sent only once, even while the next page is still loading.
+  const locked = useRef(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code.length !== 6) return setError("Enter the 6-digit code from your email");
+    if (locked.current) return;
+    if (code.length !== 8) return setError("Enter the 8-digit code from your email");
+    locked.current = true;
     setBusy(true);
     try {
       await onSubmit({ code });
     } catch (err) {
+      locked.current = false;
+      setBusy(false);
       if (err instanceof ApiClientError && err.code === "mfa_session_expired") return onExpired();
       setError(message(err, "Could not verify the code. Try again."));
       setCode("");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -53,9 +57,9 @@ export function EmailCodeChallenge({ maskedEmail, onSubmit, onExpired }: { maske
 
   return (
     <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
-      <p className="text-sm text-ink">We emailed a 6-digit sign-in code to <strong>{maskedEmail ?? "your email address"}</strong>. It expires in 10 minutes.</p>
+      <p className="text-sm text-ink">If <strong>{maskedEmail ?? "that address"}</strong> has an account, we emailed it an 8-digit sign-in code. It expires in 10 minutes.</p>
       <Field label="Sign-in code" htmlFor="email-code" required>
-        <CodeInput id="email-code" value={code} autoFocus onChange={(v) => { setCode(v); setError(""); }} />
+        <CodeInput id="email-code" length={8} value={code} autoFocus onChange={(v) => { setCode(v); setError(""); }} />
       </Field>
       {notice && <p className="rounded-md bg-success-50 px-3 py-2 text-sm text-success-600" role="status">{notice}</p>}
       {error && <ErrorNote>{error}</ErrorNote>}

@@ -311,19 +311,55 @@ export const SUSTAINABILITY_PRACTICES: Point[] = [
 
 /* ───────────── Navigation ───────────── */
 export interface NavChild { label: string; href: string; description?: string; icon?: IconType }
-export interface NavGroup { title: string; links: { label: string; href: string }[] }
-/** `groups` (when present) is what the desktop and mobile menus show, with a heading per group; `children` is then the flat list of the same links (used to highlight the active page). */
-export interface NavItem { label: string; href?: string; children?: NavChild[]; groups?: NavGroup[]; wide?: boolean }
+export interface NavItem { label: string; href?: string; children?: NavChild[]; wide?: boolean }
 
-/** The Minerals menu: the company's categories and what is in each; every item has its own page. */
-const MINERAL_MENU: NavGroup[] = [
-  { title: "Ferrous & Ferroalloys", links: [{ label: "Iron Ore (fines, lumps, pellets)", href: "/minerals/iron-ore-fines" }, { label: "Manganese Ore", href: "/minerals/manganese-ore" }, { label: "Silicomanganese", href: "/minerals/silicomanganese" }] },
-  { title: "Non-Ferrous & Base Metals", links: [{ label: "Copper (concentrate, cathode)", href: "/minerals/copper" }, { label: "Bauxite (aluminium ore)", href: "/minerals/bauxite-laterite" }, { label: "Zinc Metal", href: "/minerals/zinc-metal" }] },
-  { title: "Industrial Minerals", links: [{ label: "Quartz & Silica (incl. silica sand)", href: "/minerals/quartz-silica-minerals" }, { label: "Laterite", href: "/minerals/laterite" }, { label: "Phosphate Rock", href: "/minerals/phosphate-rock" }, { label: "Mineral Sands (rutile, zircon, other titanium minerals)", href: "/minerals/mineral-sands" }, { label: "Feldspar, kaolin, etc.", href: "/minerals/feldspar-kaolin" }] },
-  { title: "Energy & Fuels", links: [{ label: "Thermal Coal", href: "/minerals/thermal-coal" }, { label: "Petroleum Coke", href: "/minerals/petroleum-coke" }] },
-  { title: "Dimension Stones", links: [{ label: "Granite (blocks, slabs, tiles)", href: "/minerals/granite-dimension-stones" }] },
-  { title: "Agri Commodities", links: [{ label: "Rice", href: "/minerals/rice" }] },
+/** The six categories of the Minerals & Commodities menu. Each has its own page listing what is in it; every item links to its own page. */
+export interface MineralCategory { slug: string; title: string; icon: IconType; short: string; intro: string; points: string[]; items: { label: string; slug: string }[] }
+export const MINERAL_CATEGORIES: MineralCategory[] = [
+  {
+    slug: "ferrous-ferroalloys", title: "Ferrous & Ferroalloys", icon: LuMountain,
+    short: "Iron ore, manganese ore and the alloys steelmakers add to the melt.",
+    intro: "These are the raw materials of steelmaking. Iron ore is the feed for the furnace, and manganese ore and silicomanganese give the steel its strength and clean out unwanted oxygen and sulphur.",
+    points: ["Grade, size and moisture agreed before shipment", "Supply for blast furnaces, sinter plants and ferroalloy units", "Test results and shipping documents with every lot"],
+    items: [{ label: "Iron Ore (fines, lumps, pellets)", slug: "iron-ore-fines" }, { label: "Manganese Ore", slug: "manganese-ore" }, { label: "Silicomanganese", slug: "silicomanganese" }],
+  },
+  {
+    slug: "non-ferrous-base-metals", title: "Non-Ferrous & Base Metals", icon: LuLayers,
+    short: "Copper, bauxite and zinc for smelters, refineries and manufacturers.",
+    intro: "Base metals and their ores feed electrical, construction and engineering industries. We supply them as ore or concentrate for processors, and as refined metal for manufacturers.",
+    points: ["Metal content and impurity limits as specified", "Concentrate, cathode and metal forms", "Delivery to the agreed port with full documentation"],
+    items: [{ label: "Copper (concentrate, cathode)", slug: "copper" }, { label: "Bauxite (aluminium ore)", slug: "bauxite-laterite" }, { label: "Zinc Metal", slug: "zinc-metal" }],
+  },
+  {
+    slug: "industrial-minerals", title: "Industrial Minerals", icon: LuFlaskConical,
+    short: "Quartz, silica, laterite, phosphate, mineral sands, feldspar and kaolin.",
+    intro: "Industrial minerals are bought for what they do in the final product: purity in glass, whiteness in ceramics, chemistry in cement and nutrients in fertiliser. We match the mineral to your application.",
+    points: ["Chemistry and particle size matched to your process", "Lumps, grits, sand or powder", "Sampling and testing against your specification"],
+    items: [{ label: "Quartz & Silica (incl. silica sand)", slug: "quartz-silica-minerals" }, { label: "Laterite", slug: "laterite" }, { label: "Phosphate Rock", slug: "phosphate-rock" }, { label: "Mineral Sands (rutile, zircon, other titanium minerals)", slug: "mineral-sands" }, { label: "Feldspar, kaolin, etc.", slug: "feldspar-kaolin" }],
+  },
+  {
+    slug: "energy-fuels", title: "Energy & Fuels", icon: LuFlame,
+    short: "Thermal coal and petroleum coke for power, cement and industry.",
+    intro: "Fuels for power stations, cement kilns and industrial boilers. Calorific value, ash, moisture and sulphur decide where a fuel can be used, so these are agreed first.",
+    points: ["Calorific value, ash and sulphur limits agreed", "Bulk shipments planned around your consumption", "Inspection at loading on request"],
+    items: [{ label: "Thermal Coal", slug: "thermal-coal" }, { label: "Petroleum Coke", slug: "petroleum-coke" }],
+  },
+  {
+    slug: "dimension-stones", title: "Dimension Stones", icon: LuBrickWall,
+    short: "Granite in blocks, slabs and tiles for building and interiors.",
+    intro: "Natural stone chosen for strength, finish and colour, supplied as quarry blocks for processors or as slabs and tiles ready for use.",
+    points: ["Colour and finish confirmed before dispatch", "Blocks, slabs or cut-to-size tiles", "Packed to protect the stone in transit"],
+    items: [{ label: "Granite (blocks, slabs, tiles)", slug: "granite-dimension-stones" }],
+  },
+  {
+    slug: "agri-commodities", title: "Agri Commodities", icon: LuLeaf,
+    short: "Rice for export, packed to the buyer's requirements.",
+    intro: "Rice supplied in bulk to importers, wholesalers and food distributors, in the variety, broken percentage and packing you ask for.",
+    points: ["Variety and broken percentage as ordered", "25 kg or 50 kg bags", "Export documents with each shipment"],
+    items: [{ label: "Rice", slug: "rice" }],
+  },
 ];
+export const categoryBySlug = (slug: string) => MINERAL_CATEGORIES.find((c) => c.slug === slug);
 
 export const NAV: NavItem[] = [
   {
@@ -342,8 +378,7 @@ export const NAV: NavItem[] = [
     label: "Minerals & Commodities",
     href: "/minerals",
     wide: true,
-    groups: MINERAL_MENU,
-    children: MINERAL_MENU.flatMap((g) => g.links.map((l) => ({ label: l.label, href: l.href }))),
+    children: MINERAL_CATEGORIES.map((c) => ({ label: c.title, href: `/minerals/category/${c.slug}`, icon: c.icon })),
   },
   { label: "Products", href: "/products" },
   { label: "Industries", href: "/industries" },
@@ -380,5 +415,6 @@ export const FOOTER_COLUMNS: { title: string; links: { label: string; href: stri
 export const STATIC_PATHS = [
   "/", "/about", "/minerals", "/industries", "/products", "/insights", "/global-operations", "/careers",
   "/contact-us", "/request-a-quote", "/quality-compliance", "/sustainability", "/privacy-policy", "/terms", "/photo-credits", "/partner-with-us",
+  ...MINERAL_CATEGORIES.map((c) => `/minerals/category/${c.slug}`),
   ...ALL_MINERALS.map((m) => `/minerals/${m.slug}`),
 ];

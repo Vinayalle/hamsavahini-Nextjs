@@ -52,7 +52,8 @@ const nextConfig: NextConfig = {
       { source: `/:path${notMediaFile}`, headers: baseHeaders },
       // The admin application and every API answer: never indexed, never cached by browsers or shared caches.
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "no-store" }] },
-      { source: "/api/:path((?!media/[^/]+/file).*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
+      // Website product pictures are public and never change under the same address, so they are left out: their route lets browsers and the CDN keep them.
+      { source: "/api/:path((?!media/[^/]+/file|public/product-image/).*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
       { source: "/api/media/:id/file", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },

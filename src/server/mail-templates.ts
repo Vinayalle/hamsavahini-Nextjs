@@ -38,13 +38,14 @@ export function otpEmail(name: string, code: string, minutes: number): Rendered 
 }
 
 export function loginCodeEmail(name: string, code: string, minutes: number): Rendered {
-  const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+  const half = Math.ceil(code.length / 2);
+  const spaced = `${code.slice(0, half)} ${code.slice(half)}`;
   return {
     subject: `${BRAND}: your sign-in code`,
-    text: `Hello ${name},\n\nYour Hamsavahin sign-in code is ${spaced}.\nIt expires in ${minutes} minutes and can be used once.\n\nIf you did not try to sign in, change your password now and tell your administrator.\n`,
+    text: `Hello ${name},\n\nYour Hamsavahin sign-in code is ${spaced}.\nIt expires in ${minutes} minutes and can be used once.\n\nIf you did not try to sign in, ignore this email and tell your administrator. Never share this code.\n`,
     html: layout("Your sign-in code", p(`Hello ${esc(name)},`) + p("Use this code to finish signing in to the Hamsavahin admin:") +
       `<p style="margin:18px 0;font-size:32px;letter-spacing:6px;font-weight:700;font-family:Consolas,monospace">${esc(spaced)}</p>` +
-      p(`It expires in <strong>${minutes} minutes</strong> and can be used only once.`) + p("<strong>If you did not try to sign in, change your password now and tell your administrator.</strong>")),
+      p(`It expires in <strong>${minutes} minutes</strong> and can be used only once.`) + p("<strong>If you did not try to sign in, ignore this email and tell your administrator. Never share this code.</strong>")),
   };
 }
 

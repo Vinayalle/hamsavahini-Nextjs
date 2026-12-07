@@ -7,8 +7,10 @@ import { Logo } from "@/components/brand/Logo";
 import { fontVars } from "./fonts";
 
 /** The longest the page waits for the video before it shows itself anyway (slow connections must never be locked out). */
-const MAX_WAIT_MS = 7000;
-const FADE_MS = 600;
+const MAX_WAIT_MS = 3000;
+const FADE_MS = 400;
+/** The loader is for the first visit only: coming back to the home page from another page shows it straight away. */
+let loaderShown = false;
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (notify: () => void) => { const m = window.matchMedia(REDUCED); m.addEventListener("change", notify); return () => m.removeEventListener("change", notify); };
@@ -19,14 +21,14 @@ const subscribeReduced = (notify: () => void) => { const m = window.matchMedia(R
  */
 export default function Hero() {
   const video = useRef<HTMLVideoElement>(null);
-  const [phase, setPhase] = useState<"loading" | "leaving" | "done">("loading");
+  const [phase, setPhase] = useState<"loading" | "leaving" | "done">(() => (loaderShown ? "done" : "loading"));
   const still = useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
 
   useEffect(() => {
     if (still) return;
     const el = video.current;
     let finished = false;
-    const finish = () => { if (!finished) { finished = true; setPhase("leaving"); } };
+    const finish = () => { if (!finished) { finished = true; loaderShown = true; setPhase((p) => (p === "done" ? p : "leaving")); } };
     if (el && el.readyState >= 3) finish();
     el?.addEventListener("canplay", finish);
     el?.addEventListener("error", finish);

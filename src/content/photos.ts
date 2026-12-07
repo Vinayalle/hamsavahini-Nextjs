@@ -40,6 +40,7 @@ export const MINERAL_GALLERY: Record<string, { src: string; alt: string }[]> = {
   "iron-ore-fines": [PHOTOS["iron-ore"]],
   "granite-dimension-stones": [PHOTOS.granite],
   "quartz-silica-minerals": [{ src: "/images/commodities/silica-sand.jpg", alt: "High-purity white silica sand" }, PHOTOS.quartz],
+  laterite: [{ src: "/images/commodities/laterite.jpg", alt: "Rust-red laterite rock" }],
   silicomanganese: [{ src: "/images/commodities/silicomanganese.jpg", alt: "Silicomanganese alloy lumps" }, { src: "/images/commodities/ferromanganese.jpg", alt: "Ferromanganese alloy lumps" }],
   copper: [{ src: "/images/commodities/copper-cathode.jpg", alt: "Copper cathode sheets" }, { src: "/images/commodities/copper-concentrate.jpg", alt: "Copper concentrate" }, { src: "/images/commodities/copper-ore.jpg", alt: "Copper ore" }],
   "zinc-metal": [{ src: "/images/commodities/zinc.jpg", alt: "Zinc ingots, coils and sheets" }, { src: "/images/commodities/zinc-ore.jpg", alt: "Zinc ore" }],
