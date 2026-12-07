@@ -30,7 +30,7 @@ const schema = z.object({
   category: z.string().trim().min(2, "Choose a category or type a new one").max(120),
   applications: z.array(z.string()),
   origin: z.string().trim().max(120),
-  specifications: z.array(z.object({ id: z.string(), label: z.string().trim().min(1, "Required").max(80), value: z.string().trim().min(1, "Required").max(120) })).max(8),
+  specifications: z.array(z.object({ id: z.string(), label: z.string().trim().min(1, "Required").max(80), value: z.string().trim().min(1, "Required").max(120) })).max(20),
   description: z.string().trim().min(20, "Add the product details (min 20 characters)"),
   images: z.array(z.object({ id: z.string(), fileId: z.string().optional(), url: z.string(), alt: z.string(), isPrimary: z.boolean() })),
 });
@@ -144,7 +144,7 @@ export function ProductForm({ product }: { product?: Product }) {
             </div>
           ))}
         </div>
-        {specs.fields.length < 8 && (
+        {specs.fields.length < 20 && (
           <Button variant="secondary" size="sm" onClick={() => specs.append({ id: uid("spec"), label: "", value: "" })}><Plus className="size-4" /> Add specification</Button>
         )}
       </FormSection>
