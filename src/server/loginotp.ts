@@ -9,12 +9,14 @@ import { loginCodeEmail } from "./mail-templates";
 import { deliver } from "./notify";
 
 /**
- * EMAIL CODE AS THE SECOND SIGN-IN STEP (every employee, every sign-in; there is no authenticator app).
+ * THE EMAILED CODE IS HOW EVERY EMPLOYEE SIGNS IN (no password, no authenticator app).
  *
- * After a correct password, the employee receives a 6-digit code at their registered email (nodemailer).
+ * The employee types their email address and receives an 8-digit code there (nodemailer). Eight digits, not six, because the code alone
+ * opens the account: with 5 tries per code, guessing would take millions of emails.
  * Same protections as activation codes: only a keyed HMAC digest is stored, 10-minute expiry, single use, 5 attempts (claimed
  * atomically), a resend cooldown, a new code invalidates the previous one, and the code is never logged or put in a response.
  */
+export const LOGIN_CODE_DIGITS = 8;
 const BAD_CODE = () => new ApiError(401, "invalid_code", "That code is not valid");
 const digest = (challengeId: string, userId: string, code: string) => keyedDigest("login-otp", challengeId, userId, code);
 
@@ -29,7 +31,7 @@ export const maskEmail = (email: string) => {
  */
 export async function sendLoginCode(request: Request, user: { id: string; name: string; email: string }): Promise<{ sent: boolean; retryAfterSeconds?: number }> {
   const cfg = getAuthConfig();
-  const code = randomDigits(6);
+  const code = randomDigits(LOGIN_CODE_DIGITS);
   const id = randomUUID();
   const db = getDb();
   const outcome = await db.$transaction(async (tx) => {
@@ -61,7 +63,7 @@ export async function verifyLoginCode(request: Request, userId: string, code: st
     await recordActivity(db, { actorName: user?.name ?? "Unknown", action: "mfa_failed", entityType: "Session", entityId: userId, entityLabel: "sign-in code check failed", detail: why, ip: clientIp(request) });
     throw BAD_CODE();
   };
-  if (!user || user.status !== "active" || !/^\d{6}$/.test(code)) return fail("rejected");
+  if (!user || user.status !== "active" || !new RegExp(`^\\d{${LOGIN_CODE_DIGITS}}$`).test(code)) return fail("rejected");
 
   const challenge = await db.authChallenge.findFirst({
     where: { userId, purpose: "login", consumedAt: null, invalidatedAt: null, expiresAt: { gt: new Date() } },

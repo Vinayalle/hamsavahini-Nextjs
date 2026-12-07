@@ -20,11 +20,11 @@ const sink: MailMessage[] = [];
 const lastCode = (to: string) => {
   const m = [...sink].reverse().find((x) => x.to === to && /sign-in code/.test(x.subject));
   if (!m) throw new Error(`no sign-in email to ${to}`);
-  return /(\d{3}) (\d{3})/.exec(m.text)!.slice(1).join("");
+  return /(\d{4}) (\d{4})/.exec(m.text)!.slice(1).join("");
 };
 const post = (h: H, url: string, body: unknown = {}, o: { cookie?: string; ip?: string } = {}) => call(h, { method: "POST", url, body, cookie: o.cookie, headers: { "x-forwarded-for": o.ip ?? "198.51.100.7" } });
 const signIn = (email: string, password = PASSWORD) => post(login.POST as H, "/api/auth/login", { email, password });
-const wrongCode = (code: string) => (code === "000000" ? "111111" : "000000");
+const wrongCode = (code: string) => (code === "00000000" ? "11111111" : "00000000");
 const uid: Record<string, string> = {};
 
 beforeAll(async () => {
@@ -59,7 +59,7 @@ describe("email code at every sign-in, for every employee", () => {
       expect(r.headers.getSetCookie().map((c) => c.split("=")[0])).toEqual(["hv_mfa"]); // no access/refresh token yet
       expect(JSON.stringify(r.data)).not.toContain(email.split("@")[0] + "@");
       expect(sink.filter((m) => m.to === email)).toHaveLength(1);
-      expect(lastCode(email)).toMatch(/^\d{6}$/);
+      expect(lastCode(email)).toMatch(/^\d{8}$/);
     }
   });
 
@@ -89,12 +89,15 @@ describe("email code at every sign-in, for every employee", () => {
     expect(sink[0].html).toContain("Hamsavahin");
   });
 
-  it("a wrong password sends no email at all (no code is issued for failed passwords)", async () => {
-    const r = await signIn("staff@em.dev", "wrong-password-1A!");
-    expect(r.status).toBe(401);
+  it("an unknown or inactive address gets the same answer but no email and no code", async () => {
+    const r = await signIn("ghost@em.dev");
+    expect(r.status).toBe(200);
+    expect(r.data.status).toBe("mfa_required");
     expect(sink).toHaveLength(0);
     expect(await db().authChallenge.count()).toBe(0);
-    expect((await signIn("ghost@em.dev")).status).toBe(401);
+    const jar = cookieJar(r);
+    expect((await post(verify.POST as H, "/api/auth/mfa/verify", { code: "00000000" }, { cookie: cookieHeader(jar) })).status).toBe(401);
+    expect((await post(resend.POST as H, "/api/auth/mfa/resend", {}, { cookie: cookieHeader(jar) })).data.sent).toBe(true); // same answer as a real account
     expect(sink).toHaveLength(0);
   });
 
@@ -147,7 +150,7 @@ describe("email code at every sign-in, for every employee", () => {
     const second = lastCode("staff@em.dev");
     if (first !== second) expect((await post(verify.POST as H, "/api/auth/mfa/verify", { code: first }, { cookie: cookieHeader(jar) })).status).toBe(401);
     expect((await post(verify.POST as H, "/api/auth/mfa/verify", { code: second }, { cookie: cookieHeader(jar) })).status).toBe(200);
-    expect(await post(resend.POST as H, "/api/auth/mfa/resend", {})).toMatchObject({ status: 401 }); // no password proof, no resend
+    expect(await post(resend.POST as H, "/api/auth/mfa/resend", {})).toMatchObject({ status: 401 }); // no pending proof, no resend
   });
 
   it("a code cannot be used by another person, nor without the password step", async () => {
@@ -162,7 +165,7 @@ describe("email code at every sign-in, for every employee", () => {
   it("nothing is rate limited: any number of wrong codes and any number of code requests are answered normally", async () => {
     const jar = cookieJar(await signIn("staff@em.dev"));
     const out = [];
-    for (let i = 0; i < 12; i++) out.push((await post(verify.POST as H, "/api/auth/mfa/verify", { code: "000000" }, { cookie: cookieHeader(jar) })).status);
+    for (let i = 0; i < 12; i++) out.push((await post(verify.POST as H, "/api/auth/mfa/verify", { code: "00000000" }, { cookie: cookieHeader(jar) })).status);
     expect(out.every((s) => s === 401)).toBe(true); // a code stops working after its own 5 wrong tries, but there is never a 429
     const codes: number[] = [];
     for (let i = 0; i < 12; i++) {

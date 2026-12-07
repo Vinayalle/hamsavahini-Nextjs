@@ -17,7 +17,8 @@ export const GET = route<{ id: string }>(async (_request, { id }) => {
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Cross-Origin-Resource-Policy": "same-origin",
-      "Cache-Control": "public, max-age=3600",
+      // A new picture gets a new id, so a copy can be kept for a day (a hidden product's picture may linger that long).
+      "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
     },
   });
 });

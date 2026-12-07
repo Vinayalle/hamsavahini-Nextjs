@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Logo } from "@/components/brand/Logo";
@@ -11,15 +11,12 @@ import { LuShieldAlert as ShieldAlert } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/fields";
 import { Field } from "@/components/forms/form-parts";
-import { PasswordInput } from "@/components/auth/password-field";
 import { EmailCodeChallenge } from "@/components/auth/mfa";
 import { ApiClientError, useAuth } from "@/lib/auth";
 import { isApiMode } from "@/lib/api/client";
 
 const schema = z.object({
   email: z.string().min(1, "Email is required").email("Enter a valid email address"),
-  // Mock mode keeps the old 8-character preview rule; the real server decides what is correct in api mode.
-  password: isApiMode ? z.string().min(1, "Password is required") : z.string().min(8, "Password must be at least 8 characters"),
 });
 type Values = z.infer<typeof schema>;
 type Step = "credentials" | "email";
@@ -34,9 +31,9 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [maskedEmail, setMaskedEmail] = useState<string | undefined>();
   const restoring = useRef(false);
-  const { register, control, handleSubmit, setError, setValue, formState: { errors, isSubmitting } } = useForm<Values>({
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "" },
   });
 
   // Already signed in: go to the destination.
@@ -54,16 +51,13 @@ export default function LoginPage() {
   const backToStart = (message = "Your sign-in step expired. Sign in again.") => {
     setStep("credentials");
     setNotice(message);
-    setValue("password", "");
   };
 
   const onSubmit = async (values: Values) => {
     setNotice("");
     try {
-      // Mock mode (dev only) ignores the password. API mode verifies it on the server.
-      const r = await signIn(values.email, values.password);
+      const r = await signIn(values.email);
       if (r.status === "mfa_required") {
-        setValue("password", "");
         setMaskedEmail(r.maskedEmail);
         return setStep("email");
       }
@@ -93,12 +87,12 @@ export default function LoginPage() {
           {step === "credentials" && (
             <>
               <h2 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h2>
-              <p className="mt-1 text-sm text-muted">Access the Hamsavahin admin.</p>
+              <p className="mt-1 text-sm text-muted">Enter your work email and we will send you a one-time code.</p>
 
               {!isApiMode && (
                 <div className="mt-5 flex gap-2.5 rounded-lg border border-amber-200 bg-warn-50 p-3 text-[13px] text-warn-600" role="note">
                   <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <p><strong>Development preview.</strong> No real authentication is connected. Any valid-looking email and an 8+ character password will open a mock Super Admin session. Nothing is verified or stored.</p>
+                  <p><strong>Development preview.</strong> No real authentication is connected. Any valid-looking email will open a mock Super Admin session. Nothing is verified or stored.</p>
                 </div>
               )}
               {sessionExpired && !notice && <p className="mt-5 rounded-md bg-warn-50 px-3 py-2 text-sm text-warn-600" role="status">Your session ended. Please sign in again.</p>}
@@ -108,16 +102,10 @@ export default function LoginPage() {
                 <Field label="Email" htmlFor="email" required error={errors.email?.message}>
                   <Input id="email" type="email" autoComplete="username" aria-invalid={!!errors.email} placeholder="you@company.com" {...register("email")} />
                 </Field>
-                <Field label="Password" htmlFor="password" required error={errors.password?.message}>
-                  <Controller control={control} name="password" render={({ field }) => (
-                    <PasswordInput id="password" autoComplete="current-password" invalid={!!errors.password} value={field.value} onChange={field.onChange} />
-                  )} />
-                </Field>
                 {errors.root && <p className="rounded-md bg-danger-50 px-3 py-2 text-sm text-danger-600" role="alert">{errors.root.message}</p>}
-                <Button type="submit" className="w-full justify-center" loading={isSubmitting}>Sign in</Button>
+                <Button type="submit" className="w-full justify-center" loading={isSubmitting}>Email me a sign-in code</Button>
                 {isApiMode && (
                   <div className="space-y-1 text-center text-sm">
-                    <p><Link href="/admin/forgot-password" className="font-medium text-brand-600 hover:underline">Forgot your password?</Link></p>
                     <p className="text-muted">New employee? <Link href="/admin/activate" className="font-medium text-brand-600 hover:underline">Activate your account</Link></p>
                   </div>
                 )}
@@ -128,8 +116,8 @@ export default function LoginPage() {
           {step === "email" && (
             <>
               <h2 className="text-2xl font-semibold tracking-tight text-ink">Check your email</h2>
-              <p className="mt-1 text-sm text-muted">One more step to finish signing in.</p>
-              <EmailCodeChallenge maskedEmail={maskedEmail} onSubmit={async (input) => { await completeMfa(input); router.replace(destination); }} onExpired={() => backToStart()} />
+              <p className="mt-1 text-sm text-muted">Type the code to finish signing in.</p>
+              <EmailCodeChallenge maskedEmail={maskedEmail} onSubmit={async (input) => { await completeMfa(input); router.replace(destination); }} onExpired={async () => { if (await restoreSession()) router.replace(destination); else backToStart(); }} />
               <button type="button" className="mt-4 text-sm text-muted hover:text-ink" onClick={() => backToStart("")}>Back to sign in</button>
             </>
           )}

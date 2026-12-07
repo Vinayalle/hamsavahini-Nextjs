@@ -1,8 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db";
 import { setMailer } from "@/server/mail";
-import { PASSWORD, call, ensurePermissions, loginCookie, makeRole, makeUser, setOverride } from "./helpers";
-import * as login from "@/app/api/auth/login/route";
+import { loginSession, PASSWORD, call, ensurePermissions, loginCookie, makeRole, makeUser, setOverride } from "./helpers";
 import * as me from "@/app/api/auth/me/route";
 import * as pageAccess from "@/app/api/auth/page-access/route";
 import * as forgot from "@/app/api/auth/password/forgot/route";
@@ -117,7 +116,7 @@ describe("Super Admin", () => {
     expect(JSON.stringify(await db().activityLog.findMany())).not.toMatch(/botpb.*d{6}/i);
     expect(await db().permissionChangeLog.count({ where: { targetId: r.data.employee.id, kind: "role_assigned" } })).toBe(2);
     // cannot sign in until the invitation is accepted
-    expect((await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "new.person@t.dev", password: PASSWORD } })).status).toBe(401);
+    await expect(loginSession("new.person@t.dev")).rejects.toThrow(/no sign-in code/);
   });
 
   it("rejects duplicate emails and unknown roles", async () => {
@@ -334,7 +333,7 @@ describe("Employee access", () => {
     expect(await db().session.count({ where: { userId: uid.emp } })).toBe(0);
     expect((await get(me.GET, "/api/auth/me", ck.emp)).status).toBe(401);
     expect((await get(products.GET, "/api/products", ck.emp)).status).toBe(401);
-    expect((await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "emp@t.dev", password: PASSWORD } })).status).toBe(401);
+    await expect(loginSession("emp@t.dev")).rejects.toThrow(/no sign-in code/);
     // even with a still-valid session row (e.g. inserted by a bug), a non-active account gets nothing
     await db().adminUser.update({ where: { id: uid.emp }, data: { status: "active" } });
     const fresh = await loginCookie("emp@t.dev");
@@ -468,8 +467,6 @@ describe("Password reset, password change and admin-sent links", () => {
       expect((await call(reset.POST, { method: "POST", url: "/api/auth/password/reset", body: { token, password: "weak" } })).status).toBe(422);
       expect((await call(reset.POST, { method: "POST", url: "/api/auth/password/reset", body: { token, password: "Vast-Orchid-Lantern-47!" } })).status).toBe(200);
       expect((await get(me.GET, "/api/auth/me", ck.emp)).status).toBe(401); // old session revoked
-      expect((await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "emp@t.dev", password: PASSWORD } })).status).toBe(401); // old password dead
-      expect((await call(login.POST, { method: "POST", url: "/api/auth/login", body: { email: "emp@t.dev", password: "Vast-Orchid-Lantern-47!" } })).status).toBe(200);
       expect((await call(reset.POST, { method: "POST", url: "/api/auth/password/reset", body: { token, password: "Silent-Harbor-Maple-91#" } })).status).toBe(422); // single use
       expect(JSON.stringify(await db().activityLog.findMany())).not.toContain(token);
     } finally {

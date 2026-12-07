@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { hash } from "@node-rs/argon2";
 import { getDb } from "@/server/db";
 import { issueUserToken } from "@/server/account";
 import { setMailer, type MailMessage } from "@/server/mail";
@@ -38,7 +37,7 @@ const seenSecrets = new Set<string>();
 const sink: MailMessage[] = [];
 const mailTo = (to: string) => [...sink].reverse().find((m) => m.to === to);
 const otpOf = (m: MailMessage) => {
-  const x = /(\d{3}) (\d{3})/.exec(m.text)!;
+  const x = /(\d{3,4}) (\d{3,4})/.exec(m.text)!;
   const code = x[1] + x[2];
   seenSecrets.add(code);
   return code;
@@ -125,7 +124,7 @@ describe("first-time activation", () => {
     expect(mailTo("nora@t.dev")!.html).toContain("/admin/activate?email=nora%40t.dev");
     expect(mailTo("nora@t.dev")!.text).not.toMatch(/\d{6}/); // the invitation carries no code and no secret
     // cannot sign in before activating
-    expect((await post(login.POST as H, "/api/auth/login", { email: "nora@t.dev", password: NEW_PASSWORD })).status).toBe(401);
+    await expect(loginSession("nora@t.dev")).rejects.toThrow(/no sign-in code/);
 
     const req = await post(reqOtp.POST as H, "/api/auth/activate/request-otp", { email: "nora@t.dev" });
     expect(req.status).toBe(200);
@@ -310,42 +309,23 @@ describe("password login", () => {
     expect(mailTo("plain@t.dev")).toBeTruthy();
   });
 
-  it("returns one generic answer for wrong password, unknown, deactivated and not-yet-activated accounts", async () => {
+  it("returns one generic answer for unknown, deactivated and not-yet-activated accounts, and emails none of them", async () => {
     const susp = await newStaff({ status: "suspended" });
     const inv = await newInvited();
-    const attempts = [
-      ["plain@t.dev", "wrong-password-1A!"], ["ghost@t.dev", PASSWORD], [susp.email, PASSWORD], [inv.email, PASSWORD],
-    ];
+    sink.length = 0;
     const out = [];
-    for (const [email, password] of attempts) out.push(await post(login.POST as H, "/api/auth/login", { email, password }, { ip: `192.0.2.${out.length + 1}` }));
-    expect(new Set(out.map((o) => o.status))).toEqual(new Set([401]));
-    expect(new Set(out.map((o) => JSON.stringify(o.data))).size).toBe(1);
-    expect(out.every((o) => o.headers.getSetCookie().length === 0)).toBe(true);
+    for (const email of ["ghost@t.dev", susp.email, inv.email]) out.push(await post(login.POST as H, "/api/auth/login", { email }, { ip: `192.0.2.${out.length + 1}` }));
+    expect(new Set(out.map((o) => o.status))).toEqual(new Set([200]));
+    expect(new Set(out.map((o) => o.data.status))).toEqual(new Set(["mfa_required"]));
+    expect(sink).toHaveLength(0);
   });
 
-  it("rehashes a password stored with weaker Argon2id parameters, transparently on login", async () => {
+  it("never restricts sign-in requests", async () => {
     const u = await newStaff();
-    const weak = await hash(PASSWORD, { memoryCost: 512, timeCost: 1, parallelism: 1 });
-    await db().adminUser.update({ where: { email: u.email }, data: { passwordHash: weak } });
-    expect((await post(login.POST as H, "/api/auth/login", { email: u.email, password: PASSWORD })).status).toBe(200);
-    const after = (await db().adminUser.findUniqueOrThrow({ where: { email: u.email } })).passwordHash!;
-    expect(after).not.toBe(weak);
-    expect(after).toMatch(/^\$argon2id\$v=19\$m=1024,t=2,p=1\$/);
-    expect((await post(login.POST as H, "/api/auth/login", { email: u.email, password: PASSWORD })).status).toBe(200); // still works afterwards
-    // a wrong password must NOT trigger a rehash
-    await db().adminUser.update({ where: { email: u.email }, data: { passwordHash: weak } });
-    await post(login.POST as H, "/api/auth/login", { email: u.email, password: "wrong-password-1A!" });
-    expect((await db().adminUser.findUniqueOrThrow({ where: { email: u.email } })).passwordHash).toBe(weak);
-  });
-
-  it("never restricts sign-in attempts: any number of wrong passwords stays a generic 401, and the right password still works afterwards", async () => {
-    const u = await newStaff();
-    const res = await Promise.all(Array.from({ length: 15 }, () => post(login.POST as H, "/api/auth/login", { email: u.email, password: "wrong-password-1A!" })));
-    expect(res.every((r) => r.status === 401)).toBe(true);
     let last = 0;
-    for (let i = 0; i < 70; i++) last = (await post(login.POST as H, "/api/auth/login", { email: `ghost${i}@t.dev`, password: "x-wrong-password-1A" }, { ip: "203.0.113.50" })).status;
-    expect(last).toBe(401);
-    expect((await post(login.POST as H, "/api/auth/login", { email: u.email, password: PASSWORD })).status).toBe(200); // no lock after 15 wrong passwords
+    for (let i = 0; i < 30; i++) last = (await post(login.POST as H, "/api/auth/login", { email: `ghost${i}@t.dev` }, { ip: "203.0.113.50" })).status;
+    expect(last).toBe(200);
+    expect((await post(login.POST as H, "/api/auth/login", { email: u.email })).status).toBe(200);
   });
 
   it("ignores X-Forwarded-For unless a trusted proxy is configured", () => {
@@ -504,7 +484,7 @@ describe("second step: the emailed code", () => {
     const start = async () => cookieJar(await post(login.POST as H, "/api/auth/login", { email: "adm@t.dev", password: PASSWORD }));
     let jar = await start();
     const code = otpOf(mailTo("adm@t.dev")!);
-    const wrong = code === "000000" ? "111111" : "000000";
+    const wrong = code === "00000000" ? "11111111" : "00000000";
     expect((await post(mfaVerify.POST as H, "/api/auth/mfa/verify", { code: wrong }, { cookie: cookieHeader(jar) })).status).toBe(401);
     const ok = await post(mfaVerify.POST as H, "/api/auth/mfa/verify", { code }, { cookie: cookieHeader(jar) });
     expect(ok.status).toBe(200);
@@ -578,8 +558,6 @@ describe("password reset", () => {
     expect((await get(me.GET as H, "/api/auth/me", asAccess(old))).status).toBe(401);
     expect((await post(refresh.POST as H, "/api/auth/refresh", {}, { cookie: asRefresh(old.hv_rt) })).status).toBe(401);
     expect(await db().session.count({ where: { userId: (await db().adminUser.findUniqueOrThrow({ where: { email: u.email } })).id } })).toBe(0);
-    expect((await post(login.POST as H, "/api/auth/login", { email: u.email, password: PASSWORD })).status).toBe(401);
-    expect((await post(login.POST as H, "/api/auth/login", { email: u.email, password: NEW_PASSWORD })).status).toBe(200);
     expect(sink.some((m) => m.to === u.email && /was reset/i.test(m.subject + m.text))).toBe(true);
     expect(await db().activityLog.count({ where: { action: "password_reset", detail: { contains: "completed" } } })).toBeGreaterThanOrEqual(1);
   });

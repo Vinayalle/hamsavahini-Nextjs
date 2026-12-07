@@ -1,16 +1,15 @@
 import "server-only";
 import { getDb } from "./db";
-import { ApiError } from "./errors";
 import { clientIp, recordActivity } from "./audit";
 import { createSession, pendingMfaUser, type IssuedSession } from "./auth";
 import { sendLoginCode, verifyLoginCode } from "./loginotp";
 
 /**
- * The second sign-in step: a 6-digit code emailed after the correct password (see loginotp.ts for how codes are stored and limited).
+ * The second sign-in step: an 8-digit code emailed to the address entered (see loginotp.ts for how codes are stored and limited).
  * There is no authenticator app and no recovery code; an employee who cannot receive email asks an administrator to fix the address.
  */
 
-/** Completes sign-in for a user who has passed the password step. */
+/** Completes sign-in for a user who typed the code from the email. */
 export async function completeLoginMfa(request: Request, input: { code: string }): Promise<IssuedSession> {
   const userId = await pendingMfaUser(request);
   await verifyLoginCode(request, userId, input.code.replace(/\s/g, ""));
@@ -28,6 +27,7 @@ export async function completeLoginMfa(request: Request, input: { code: string }
 export async function resendLoginCode(request: Request) {
   const userId = await pendingMfaUser(request);
   const user = await getDb().adminUser.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, status: true } });
-  if (!user || user.status !== "active") throw new ApiError(401, "mfa_session_expired", "Your sign-in step expired. Sign in again.");
+  // An unknown or inactive address gets the same answer as a real one (and no email).
+  if (!user || user.status !== "active") return { sent: true, retryAfterSeconds: undefined };
   return sendLoginCode(request, user);
 }

@@ -82,7 +82,7 @@ export interface AuthApi {
   sessionExpired: boolean;
   /** Re-reads identity and permissions from the server (e.g. after the user's own access changed). */
   refresh: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<SignInResult>;
+  signIn: (email: string) => Promise<SignInResult>;
   /** Second step of sign-in: the code emailed after the password. */
   completeMfa: (input: { code: string }) => Promise<void>;
   /** Quietly re-establishes a session from the refresh cookie (used when the access token has expired). */
@@ -110,7 +110,7 @@ function useDevAuth(): AuthApi {
 
   const can = useCallback(() => user?.role === "Super Admin", [user]);
   const signIn = useCallback(async (email: string): Promise<SignInResult> => {
-    devAuthService.signIn(email); // password is intentionally ignored: mock only
+    devAuthService.signIn(email); // mock only: nothing is verified
     return { status: "authenticated" };
   }, []);
   const noop = useCallback(async () => {}, []);
@@ -173,8 +173,8 @@ function useApiAuth(): AuthApi {
   const refresh = useCallback(async () => {
     await loadMe();
   }, []);
-  const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
-    const r = await apiFetch<{ status: "authenticated" | "mfa_required"; maskedEmail?: string }>("/api/auth/login", { method: "POST", body: { email, password } });
+  const signIn = useCallback(async (email: string): Promise<SignInResult> => {
+    const r = await apiFetch<{ status: "authenticated" | "mfa_required"; maskedEmail?: string }>("/api/auth/login", { method: "POST", body: { email } });
     if (r.status === "mfa_required") return { status: "mfa_required", maskedEmail: r.maskedEmail };
     resetApiCaches();
     await loadMe();

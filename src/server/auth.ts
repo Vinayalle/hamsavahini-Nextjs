@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { EffectiveAccess } from "@/lib/authz/resolve";
 import { getAuthConfig } from "./config";
@@ -7,7 +8,7 @@ import { randomToken } from "./crypto";
 import { getDb } from "./db";
 import { ApiError, errors } from "./errors";
 import { clientIp, recordActivity } from "./audit";
-import { dummyPasswordHash, hashPassword, hashToken, passwordNeedsRehash, readCookie, verifyPassword } from "./security";
+import { hashToken, readCookie, verifyPassword } from "./security";
 import { signAccessToken, signPendingMfaToken, verifyAccessToken, verifyPendingMfaToken } from "./tokens";
 import { COOKIES } from "./cookies";
 import { loadAccess, type RoleSummary } from "./authz/access";
@@ -26,7 +27,6 @@ export interface AuthSession {
   mfaVerified: boolean;
 }
 
-const GENERIC_FAILURE = () => new ApiError(401, "invalid_credentials", "Incorrect email or password");
 
 /* ───────────────────────── session creation ───────────────────────── */
 
@@ -77,38 +77,29 @@ export async function createSession(
 export type LoginResult =
   | { kind: "mfa"; maskedEmail: string; cookies: string[] };
 
-export async function login(request: Request, emailInput: string, password: string): Promise<LoginResult> {
+/**
+ * Sign-in is the email address and a one-time code sent to it (no password). The answer is the same whether or not the address belongs to an
+ * account, so it cannot be used to find out who works here; for an unknown address no email is sent and no code can ever be accepted.
+ */
+export async function login(request: Request, emailInput: string): Promise<LoginResult> {
   const db = getDb();
   const email = emailInput.trim().toLowerCase();
   const ip = clientIp(request);
+  const ttl = getAuthConfig().mfaPendingTtlSeconds;
 
   const user = await db.adminUser.findUnique({ where: { email } });
-
-  // Always do one password verification so response time does not reveal whether the account exists.
-  const ok = await verifyPassword(user?.passwordHash ?? (await dummyPasswordHash()), password);
-
-  if (!user || !user.passwordHash || user.status !== "active") {
+  if (!user || user.status !== "active") {
     await recordActivity(db, { actorName: "Unknown", action: "login_failed", entityType: "Session", entityLabel: "sign-in attempt", detail: user ? `status=${user.status}` : "unknown account", ip });
-    throw GENERIC_FAILURE();
-  }
-  if (!ok) {
-    await recordActivity(db, { actorName: user.name, action: "login_failed", entityType: "Session", entityId: user.id, entityLabel: user.email, detail: "bad password", ip });
-    throw GENERIC_FAILURE();
+    return { kind: "mfa", maskedEmail: maskEmail(email), cookies: [setCookie("mfa", await signPendingMfaToken({ sub: randomUUID() }), ttl)] };
   }
 
-  // Upgrade the stored hash if the Argon2id parameters have been raised since it was created.
-  const rehash = passwordNeedsRehash(user.passwordHash) ? await hashPassword(password) : null;
-
-  // Every employee takes a second step on every sign-in: a 6-digit code is emailed after the correct password.
-  await db.adminUser.update({ where: { id: user.id }, data: { ...(rehash ? { passwordHash: rehash } : {}) } });
-  const pending = signPendingMfaToken({ sub: user.id });
-  await recordActivity(db, { actorName: user.name, action: "login", entityType: "Session", entityId: user.id, entityLabel: `${user.name} passed password check; emailed code required`, ip });
-  // The password was correct, so the account is already confirmed to the caller; we can say if the email could not be sent.
+  const pending = await signPendingMfaToken({ sub: user.id });
+  await recordActivity(db, { actorName: user.name, action: "login", entityType: "Session", entityId: user.id, entityLabel: `${user.name} asked for a sign-in code`, ip });
   await sendLoginCode(request, user);
-  return { kind: "mfa", maskedEmail: maskEmail(user.email), cookies: [setCookie("mfa", await pending, getAuthConfig().mfaPendingTtlSeconds)] };
+  return { kind: "mfa", maskedEmail: maskEmail(user.email), cookies: [setCookie("mfa", pending, ttl)] };
 }
 
-/** Reads the pending-MFA proof set by a correct password. Returns the user id or throws a generic 401. */
+/** Reads the pending proof set when a code was asked for. Returns the user id or throws a generic 401. */
 export async function pendingMfaUser(request: Request): Promise<string> {
   const token = readCookie(request.headers.get("cookie"), COOKIES.mfa.name);
   const claims = token ? await verifyPendingMfaToken(token) : null;
