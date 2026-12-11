@@ -106,6 +106,25 @@ const toProductCard = (p: ProductRow): ProductCard => ({
 });
 const productWhere = { status: "published" as const, category: { status: "published" as const } };
 
+/**
+ * Display priority for the public products catalogue:
+ * quartz, mica, feldspar, iron, granite, rice, followed by all other commodities.
+ * Word-boundary matching prevents false positives (e.g. "chemical" -> mica, "price" -> rice).
+ */
+const PRODUCT_PRIORITY_PATTERNS: readonly RegExp[] = [
+  /(?:^|[^a-z])quartz(?:[^a-z]|$)/i,
+  /(?:^|[^a-z])mica(?:[^a-z]|$)/i,
+  /(?:^|[^a-z])feldspar(?:[^a-z]|$)/i,
+  /(?:^|[^a-z])iron(?:[^a-z]|$)/i,
+  /(?:^|[^a-z])granite(?:[^a-z]|$)/i,
+  /(?:^|[^a-z])rice(?:[^a-z]|$)/i,
+];
+
+export function productDisplayRank(name: string): number {
+  const idx = PRODUCT_PRIORITY_PATTERNS.findIndex((re) => re.test(name));
+  return idx === -1 ? PRODUCT_PRIORITY_PATTERNS.length : idx;
+}
+
 export async function listCategories(): Promise<CategoryCard[]> {
   const rows = await db().category.findMany({ where: { status: "published" }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { slug: true, name: true, description: true, _count: { select: { products: { where: { status: "published" } } } } } });
   return rows.map((c) => ({ slug: c.slug, name: c.name, description: c.description, count: c._count.products })).filter((c) => c.count > 0);
@@ -116,11 +135,16 @@ export async function listProducts(opts: { category?: string; search?: string; t
     ...(opts.category ? { category: { status: "published" as const, slug: opts.category } } : {}),
     ...(opts.search ? { OR: [{ name: { contains: opts.search, mode: "insensitive" as const } }, { shortDescription: { contains: opts.search, mode: "insensitive" as const } }, { code: { contains: opts.search, mode: "insensitive" as const } }] } : {}),
   };
-  const [rows, total] = await Promise.all([
-    db().product.findMany({ where, orderBy: [{ featured: "desc" }, { name: "asc" }], take: opts.take ?? 12, skip: opts.skip ?? 0, select: productSelect }),
-    db().product.count({ where }),
-  ]);
-  return { items: rows.map(toProductCard), total };
+  const take = opts.take ?? 12;
+  const skip = opts.skip ?? 0;
+  const rows = await db().product.findMany({
+    where,
+    orderBy: [{ featured: "desc" }, { name: "asc" }],
+    select: productSelect,
+  });
+  // Stable sort preserves the DB's featured-then-name order within each priority tier.
+  rows.sort((a, b) => productDisplayRank(a.name) - productDisplayRank(b.name));
+  return { items: rows.slice(skip, skip + take).map(toProductCard), total: rows.length };
 }
 /** The newest published products (by publish date), for the home page. */
 export async function listRecentProducts(take = 6): Promise<ProductCard[]> {

@@ -311,6 +311,41 @@ describe("what the public website may read", () => {
     expect((await listProducts({ search: "zzz" })).total).toBe(0);
   });
 
+  it("products: orders quartz, mica, feldspar, iron, granite, rice first, and other commodities last across pages", async () => {
+    const cat = await db().category.create({ data: { name: "Minerals", slug: "minerals", status: "published" } });
+    const base = { shortDescription: "s", description: "d", applications: [], availability: "available" as const, categoryId: cat.id, status: "published" as const };
+    const names = [
+      { code: "O1", slug: "aluminium", name: "Aluminium Metal", featured: true },
+      { code: "O2", slug: "bauxite", name: "Bauxite", featured: false },
+      { code: "O3", slug: "chemical-grade", name: "Chemical Grade Limestone", featured: true },
+      { code: "O4", slug: "rice-ir64", name: "IR64 Parboiled Rice", featured: false },
+      { code: "O5", slug: "granite-slabs", name: "Granite Slabs", featured: false },
+      { code: "O6", slug: "iron-ore", name: "Iron Ore (Fines, Lumps, Pellets)", featured: false },
+      { code: "O7", slug: "feldspar", name: "Potash Feldspar", featured: false },
+      { code: "O8", slug: "mica", name: "Mica Flakes", featured: false },
+      { code: "O9", slug: "quartz", name: "Quartz", featured: false },
+    ];
+    for (const item of names) await db().product.create({ data: { ...base, ...item } });
+
+    const page1 = await listProducts({ take: 6, skip: 0 });
+    expect(page1.total).toBe(9);
+    expect(page1.items.map((p) => p.slug)).toEqual([
+      "quartz",
+      "mica",
+      "feldspar",
+      "iron-ore",
+      "granite-slabs",
+      "rice-ir64",
+    ]);
+
+    const page2 = await listProducts({ take: 6, skip: 6 });
+    expect(page2.items.map((p) => p.slug)).toEqual([
+      "aluminium",
+      "chemical-grade",
+      "bauxite",
+    ]);
+  });
+
   it("careers: only open, not past their deadline", async () => {
     const base = { title: "Role", department: "Ops", location: "Mumbai", employmentType: "full_time" as const, experience: "2y", descriptionHtml: "<p>d</p>", requirementsHtml: "<p>r</p>" };
     await db().career.create({ data: { ...base, slug: "pub-open", deadline: day(10), status: "open" } });
