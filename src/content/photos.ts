@@ -30,9 +30,9 @@ export const COMMODITY_PHOTOS: { name: string; src: string; alt: string; wide?: 
   { name: "Rutile", src: "/images/commodities/rutile.jpg", alt: "Rutile crystals and rutile sand" },
   { name: "Zircon", src: "/images/commodities/zircon.jpg", alt: "Zircon crystals and zircon sand" },
   { name: "Silicomanganese", src: "/images/commodities/silicomanganese.jpg", alt: "Silicomanganese alloy lumps" },
-  { name: "Zinc Metal", src: "/images/commodities/zinc.jpg", alt: "Zinc ingots, coils and sheets" },
+  { name: "Zinc Metal", src: "/images/commodities/zinc.jpg", alt: "Stacked zinc ingots" },
   { name: "Rice", src: "/images/commodities/rice.jpg", alt: "A bowl of long-grain rice" },
-  { name: "Titanium-Bearing Minerals", src: "/images/commodities/titanium-minerals.jpg", alt: "Ilmenite, rutile, leucoxene, anatase and sphene", wide: true },
+  { name: "Titanium-Bearing Minerals", src: "/images/commodities/titanium-minerals.jpg", alt: "Titanium-bearing rocks and mineral sand" },
 ];
 
 /** Pictures for each mineral's own page (the first is the large one). Minerals with no entry simply show no picture. */
@@ -43,7 +43,7 @@ export const MINERAL_GALLERY: Record<string, { src: string; alt: string }[]> = {
   laterite: [{ src: "/images/commodities/laterite.jpg", alt: "Rust-red laterite rock" }],
   silicomanganese: [{ src: "/images/commodities/silicomanganese.jpg", alt: "Silicomanganese alloy lumps" }, { src: "/images/commodities/ferromanganese.jpg", alt: "Ferromanganese alloy lumps" }],
   copper: [{ src: "/images/commodities/copper-cathode.jpg", alt: "Copper cathode sheets" }, { src: "/images/commodities/copper-concentrate.jpg", alt: "Copper concentrate" }, { src: "/images/commodities/copper-ore.jpg", alt: "Copper ore" }],
-  "zinc-metal": [{ src: "/images/commodities/zinc.jpg", alt: "Zinc ingots, coils and sheets" }, { src: "/images/commodities/zinc-ore.jpg", alt: "Zinc ore" }],
+  "zinc-metal": [{ src: "/images/commodities/zinc.jpg", alt: "Stacked zinc ingots" }, { src: "/images/commodities/zinc-ore.jpg", alt: "Zinc ore" }],
   "phosphate-rock": [{ src: "/images/commodities/phosphate-rock.jpg", alt: "Phosphate rock and crushed phosphate" }],
   "mineral-sands": [{ src: "/images/commodities/rutile.jpg", alt: "Rutile crystals and rutile sand" }, { src: "/images/commodities/zircon.jpg", alt: "Zircon crystals and zircon sand" }, { src: "/images/commodities/ilmenite.jpg", alt: "Ilmenite ore and sand" }],
   "feldspar-kaolin": [{ src: "/images/commodities/feldspar.jpg", alt: "Feldspar" }, { src: "/images/commodities/kaolin.jpg", alt: "Kaolin (china clay)" }, { src: "/images/commodities/mica.jpg", alt: "Mica" }],
@@ -51,7 +51,7 @@ export const MINERAL_GALLERY: Record<string, { src: string; alt: string }[]> = {
   "petroleum-coke": [{ src: "/images/commodities/petroleum-coke.jpg", alt: "Petroleum coke lumps and crushed coke" }, { src: "/images/commodities/carbon-materials.jpg", alt: "Carbon materials" }],
   rice: [{ src: "/images/commodities/rice.jpg", alt: "A bowl of long-grain rice" }, { src: "/images/commodities/golden-rice.jpg", alt: "Golden parboiled rice in a bowl and a jute sack" }],
   "bauxite-laterite": [{ src: "/images/commodities/bauxite.jpg", alt: "Red bauxite aluminium ore" }],
-  "manganese-ore": [{ src: "/images/commodities/silicomanganese.jpg", alt: "Silicomanganese alloy lumps, a manganese product" }],
+  "manganese-ore": [{ src: "/images/commodities/manganese-ore.jpg", alt: "Dark manganese ore lumps" }],
   "industrial-specialty-minerals": [
     { src: "/images/commodities/zircon.jpg", alt: "Zircon crystals and zircon sand" },
     { src: "/images/commodities/rutile.jpg", alt: "Rutile crystals and rutile sand" },
@@ -87,8 +87,8 @@ export const COMMODITIES: CommodityPhoto[] = [
   { slug: "rutile", name: "Rutile", category: "Ores & concentrates" },
   { slug: "zircon", name: "Zircon", category: "Ores & concentrates" },
   { slug: "graphite", name: "Graphite", category: "Ores & concentrates" },
-  { slug: "beneficiated-ilmenite-sand", name: "Beneficiated Ilmenite Sand", category: "Ores & concentrates", wide: true },
-  { slug: "titanium-minerals", name: "Titanium-Bearing Minerals", category: "Ores & concentrates", wide: true },
+  { slug: "beneficiated-ilmenite-sand", name: "Beneficiated Ilmenite Sand", category: "Ores & concentrates" },
+  { slug: "titanium-minerals", name: "Titanium-Bearing Minerals", category: "Ores & concentrates" },
   { slug: "silica-sand", name: "Silica Sand", category: "Industrial minerals" },
   { slug: "quartz", name: "Quartz", category: "Industrial minerals" },
   { slug: "feldspar", name: "Feldspar", category: "Industrial minerals" },
@@ -109,11 +109,11 @@ export const COMMODITIES: CommodityPhoto[] = [
   { slug: "carbon-materials", name: "Carbon Materials", category: "Coal & carbon" },
   { slug: "granite", name: "Granite", category: "Natural stone" },
   { slug: "marble", name: "Marble", category: "Natural stone" },
-  { slug: "granite-slabs", name: "Granite Slabs", category: "Natural stone", wide: true },
-  { slug: "natural-stone-blocks", name: "Natural Stone Blocks", category: "Natural stone", wide: true },
+  { slug: "granite-slabs", name: "Granite Slabs", category: "Natural stone" },
+  { slug: "natural-stone-blocks", name: "Natural Stone Blocks", category: "Natural stone" },
   { slug: "rice", name: "Long-Grain Rice", category: "Agri commodities" },
   { slug: "golden-rice", name: "Golden Parboiled Rice", category: "Agri commodities" },
-  { slug: "ir64-rice", name: "IR64 Parboiled Rice", category: "Agri commodities", wide: true },
+  { slug: "ir64-rice", name: "IR64 Parboiled Rice", category: "Agri commodities" },
 ];
 
 /** Pictures that show what each industry buys (public/images/commodities); the slugs are the ones in COMMODITIES. */
